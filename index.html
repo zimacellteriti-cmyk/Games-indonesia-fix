@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Game Hub Ultimate GOD</title>
+
+<style>
+body{background:#0f172a;color:white;text-align:center;font-family:sans-serif;}
+.box{background:#1e293b;margin:10px auto;padding:10px;width:320px;border-radius:10px;}
+button,input{margin:5px;padding:8px;}
+#chat{height:160px;overflow:auto;background:#111;padding:5px;}
+.correct{color:lime;}
+.wrong{color:red;}
+#panelBox{border:2px solid gold;}
+</style>
+</head>
+
+<body>
+
+<h2>🎮 GAME HUB FINAL</h2>
+
+<div class="box" id="menu">
+<button id="btnMath">Math</button>
+<button id="btnGuess">Tebak Angka</button>
+<button id="btnWord">Tebak Kata</button>
+<button id="btnChat">Chat</button>
+</div>
+
+<div class="box" id="modeBox" style="display:none"></div>
+<div class="box" id="gameBox" style="display:none"></div>
+
+<div class="box" id="chatBox" style="display:none">
+<div id="chat"></div>
+<input id="msg">
+<button id="sendBtn">Kirim</button>
+<button id="backBtn">Kembali</button>
+</div>
+
+<div class="box" id="panelBox" style="display:none">
+<h3 id="panelTitle"></h3>
+<input id="targetUser" placeholder="target username">
+<input id="duration" type="number" placeholder="menit mute">
+<div id="panelButtons"></div>
+<button id="closePanel">Tutup</button>
+</div>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script>
+
+/* 🔥 GANTI INI */
+const supabase = window.supabase.createClient(
+  "https://pcdxbovudkhnmhabgjhj.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBjZHhib3Z1ZGtobm1oYWJnamhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NDI2NjYsImV4cCI6MjA5MjQxODY2Nn0.j27xyFQkvDsIa-0PTdBZlX3Q_Tw7nzGOK61jnZR3L8k"
+);
+
+/* USERNAME FIX */
+let username = localStorage.getItem("username");
+if(!username){
+  username = prompt("Username (fix 😑)") || "user"+Math.floor(Math.random()*9999);
+  username = username.toLowerCase();
+  localStorage.setItem("username", username);
+}
+
+/* STATE */
+let lastSend=0, answer, currentGame, currentMode;
+let cache={};
+
+/* PROFILE */
+async function getProfile(u){
+  if(cache[u]) return cache[u];
+  let { data } = await supabase.from("profiles").select("*").eq("username",u).single();
+  return cache[u]=data||{role:"USER",banned:false,muted_until:0};
+}
+
+/* TAG */
+function tag(u,r){
+  if(r==="OWNER") return "👑 "+u;
+  if(r==="DEV") return "🎮 "+u;
+  if(r==="ADMIN") return "🫸ADMIN🫷 "+u;
+  return u;
+}
+
+/* NAV */
+function back(){
+  menu.style.display="block";
+  modeBox.style.display="none";
+  gameBox.style.display="none";
+  chatBox.style.display="none";
+}
+
+/* GAME */
+function openGame(g){
+  currentGame=g;
+
+  if(g==="chat"){
+    menu.style.display="none";
+    chatBox.style.display="block";
+    return;
+  }
+
+  menu.style.display="none";
+  modeBox.style.display="block";
+
+  modeBox.innerHTML=`
+  <button onclick="start('easy')">Easy</button>
+  <button onclick="start('medium')">Medium</button>
+  <button onclick="start('hard')">Hard</button>
+  <button onclick="start('nightmare')">Nightmare</button>
+  <button onclick="back()">Kembali</button>`;
+}
+
+function start(mode){
+  currentMode=mode;
+  modeBox.style.display="none";
+  gameBox.style.display="block";
+
+  let r={easy:10,medium:50,hard:100,nightmare:500}[mode];
+
+  if(currentGame==="math"){
+    let a=Math.floor(Math.random()*r);
+    let b=Math.floor(Math.random()*r);
+    answer=a+b;
+    gameBox.innerHTML=`${a}+${b}<br>
+    <input id="ans"><button onclick="check()">OK</button>`;
+  }
+
+  if(currentGame==="guess"){
+    answer=Math.floor(Math.random()*r);
+    gameBox.innerHTML=`Tebak 1-${r}<br>
+    <input id="ans"><button onclick="guess()">OK</button>`;
+  }
+
+  if(currentGame==="word"){
+    let w=["kucing","mobil","api","rumah"];
+    answer=w[Math.floor(Math.random()*w.length)];
+    gameBox.innerHTML=`Tebak kata<br>
+    <input id="ans"><button onclick="checkWord()">OK</button>`;
+  }
+}
+
+function endUI(){
+  return `<br><button onclick="start('${currentMode}')">Main Lagi</button>
+  <button onclick="back()">Menu</button>`;
+}
+
+function check(){
+  let v=document.getElementById("ans").value;
+  gameBox.innerHTML+= Number(v)==answer?"<p class='correct'>BENAR</p>":"<p class='wrong'>SALAH</p>";
+  gameBox.innerHTML+=endUI();
+}
+
+function guess(){
+  let v=Number(document.getElementById("ans").value);
+  if(v==answer) gameBox.innerHTML+="<p class='correct'>BENAR</p>";
+  else if(v>answer) gameBox.innerHTML+="<p>Kebesaran</p>";
+  else gameBox.innerHTML+="<p>Kekecilan</p>";
+  gameBox.innerHTML+=endUI();
+}
+
+function checkWord(){
+  let v=document.getElementById("ans").value;
+  gameBox.innerHTML+= v==answer?"<p class='correct'>BENAR</p>":"<p class='wrong'>SALAH</p>";
+  gameBox.innerHTML+=endUI();
+}
+
+/* PANEL */
+function openPanel(role){
+  panelBox.style.display="block";
+
+  if(role==="OWNER"){
+    panelTitle.innerText="OWNER PANEL";
+    panelButtons.innerHTML=`
+    <button onclick="cmd('/role')">Role</button>
+    <button onclick="cmd('/ban')">Ban</button>
+    <button onclick="cmd('/mute')">Mute</button>`;
+  }
+
+  if(role==="DEV"){
+    panelTitle.innerText="DEV PANEL";
+    panelButtons.innerHTML=`
+    <button onclick="cmd('/ban')">Ban</button>
+    <button onclick="cmd('/mute')">Mute</button>`;
+  }
+
+  if(role==="ADMIN"){
+    panelTitle.innerText="ADMIN PANEL";
+    panelButtons.innerHTML=`<button onclick="cmd('/mute')">Mute</button>`;
+  }
+}
+
+function closePanelUI(){panelBox.style.display="none";}
+
+/* COMMAND */
+async function handle(cmd,user,role){
+  let a=cmd.split(" ");
+  let t=a[1];
+  let m=parseInt(a[2]);
+
+  if(cmd==="/claimowner"){
+    await supabase.from("profiles").upsert({username:user,role:"OWNER"});
+    cache[user]={role:"OWNER"};
+    openPanel("OWNER");
+  }
+
+  if(cmd==="/owner") openPanel("OWNER");
+
+  if(a[0]==="/role" && role==="OWNER"){
+    await supabase.from("profiles").upsert({username:t,role:a[2].toUpperCase()});
+  }
+
+  if(a[0]==="/ban"){
+    await supabase.from("profiles").upsert({username:t,banned:true});
+  }
+
+  if(a[0]==="/mute"){
+    await supabase.from("profiles").upsert({
+      username:t,
+      muted_until:Date.now()+m*60000
+    });
+  }
+}
+
+/* CHAT */
+async function send(){
+  let text=msg.value;
+  if(!text) return;
+
+  let u=await getProfile(username);
+
+  if(text.startsWith("/")){
+    await handle(text,username,u.role);
+    msg.value="";
+    return;
+  }
+
+  await supabase.from("profiles").upsert({username:username});
+  await supabase.from("chat").insert({username:username,text:text});
+
+  msg.value="";
+}
+
+/* REALTIME */
+supabase.channel("chat")
+.on("postgres_changes",{event:"INSERT",schema:"public",table:"chat"},
+async p=>{
+  let u=p.new.username;
+  let pr=await getProfile(u);
+  chat.innerHTML+=`<p><b>${tag(u,pr.role)}</b>: ${p.new.text}</p>`;
+}).subscribe();
+
+/* EVENT FIX (ANTI MATI TOTAL) */
+document.getElementById("btnMath").onclick=()=>openGame("math");
+document.getElementById("btnGuess").onclick=()=>openGame("guess");
+document.getElementById("btnWord").onclick=()=>openGame("word");
+document.getElementById("btnChat").onclick=()=>openGame("chat");
+document.getElementById("sendBtn").onclick=send;
+document.getElementById("backBtn").onclick=back;
+document.getElementById("closePanel").onclick=closePanelUI;
+
+</script>
+
+</body>
+</html>
